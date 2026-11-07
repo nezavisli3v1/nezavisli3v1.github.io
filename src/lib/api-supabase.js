@@ -85,11 +85,12 @@ export function createSupabaseApi(url, key) {
       const p = await one(sb.from('posts').select('*').eq('id', id).maybeSingle());
       if (!p) return null;
       const author = (await people([p.author_id]))[p.author_id];
-      const [poll, attachments] = await Promise.all([
+      const [poll, attachments, imgs] = await Promise.all([
         one(sb.from('polls').select('id,question,poll_options(id,label,position)').eq('post_id', id).maybeSingle()),
-        one(sb.from('attachments').select('id,path,name,size_bytes,position').eq('post_id', id).order('position'))
+        one(sb.from('attachments').select('id,path,name,size_bytes,position').eq('post_id', id).order('position')),
+        sb.from('post_images').select('id,path,thumb_path,caption,width,height,size_bytes,position').eq('post_id', id).order('position') // tabulka přibyla v 014
       ]);
-      return { ...p, author, attachments, poll: poll && { id: poll.id, question: poll.question, options: poll.poll_options.sort((a, b) => a.position - b.position) } };
+      return { ...p, author, attachments, images: imgs.error ? [] : imgs.data, poll: poll && { id: poll.id, question: poll.question, options: poll.poll_options.sort((a, b) => a.position - b.position) } };
     },
 
     async pollResults(pollId) {
@@ -137,6 +138,23 @@ export function createSupabaseApi(url, key) {
         }
       }
       // anketu lze měnit jen do zveřejnění, aby se nepřepsaly hlasy
+      if (d.images) {
+        const ex = await sb.from('post_images').select('id,path,thumb_path').eq('post_id', id);
+        if (ex.error) { if (d.images.length) throw new Error('Fotogalerie ještě není zapnutá. Je potřeba spustit SQL 014. Článek se uložil bez galerie.'); }
+        else {
+          const keep = new Set(d.images.filter((a) => a.id).map((a) => a.id));
+          const gone = ex.data.filter((a) => !keep.has(a.id));
+          if (gone.length) {
+            fail((await sb.from('post_images').delete().in('id', gone.map((a) => a.id))).error);
+            await sb.storage.from('covers').remove(gone.flatMap((a) => [a.path, a.thumb_path].filter(Boolean)));
+          }
+          for (const [i, a] of d.images.entries()) {
+            const row = { caption: (a.caption || '').trim(), position: i };
+            if (a.id) fail((await sb.from('post_images').update(row).eq('id', a.id)).error);
+            else fail((await sb.from('post_images').insert({ ...row, post_id: id, path: a.path, thumb_path: a.thumb_path, width: a.width, height: a.height, size_bytes: a.size_bytes })).error);
+          }
+        }
+      }
       if (d.pollEditable) {
         fail((await sb.from('polls').delete().eq('post_id', id)).error);
         const opts = (d.poll?.options || []).map((o) => o.trim()).filter(Boolean);
@@ -149,13 +167,15 @@ export function createSupabaseApi(url, key) {
     },
     // smaže příspěvek i jeho soubory (fotku a PDF), aby nezůstaly dostupné přes přímý odkaz
     async deletePost(id) {
-      const [post, atts] = await Promise.all([
+      const [post, atts, imgs] = await Promise.all([
         one(sb.from('posts').select('cover_path').eq('id', id).maybeSingle()),
-        one(sb.from('attachments').select('path').eq('post_id', id))
+        one(sb.from('attachments').select('path').eq('post_id', id)),
+        sb.from('post_images').select('path,thumb_path').eq('post_id', id)
       ]);
       fail((await sb.from('posts').delete().eq('id', id)).error);
       if (post?.cover_path) await sb.storage.from('covers').remove([post.cover_path]);
       if (atts.length) await sb.storage.from('attachments').remove(atts.map((a) => a.path));
+      if (imgs.data?.length) await sb.storage.from('covers').remove(imgs.data.flatMap((a) => [a.path, a.thumb_path].filter(Boolean)));
     },
     async setPinned(id, pinned) { fail((await sb.rpc('set_pinned', { p_post: id, p_pinned: pinned })).error); },
     async closeDiscussion(id, summary) { fail((await sb.rpc('close_discussion', { p_post: id, p_summary: summary })).error); },
@@ -165,6 +185,15 @@ export function createSupabaseApi(url, key) {
       const path = `${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.${ext}`;
       fail((await sb.storage.from('covers').upload(path, file, { cacheControl: '31536000', contentType: file.type })).error);
       return path;
+    },
+    // fotka do galerie: zmenšená na 2400 px + náhled 800 px
+    async uploadGalleryImage(prepared) {
+      const base = `galerie/${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}`;
+      const ext = prepared.type === 'image/png' ? 'png' : prepared.type === 'image/webp' ? 'webp' : 'jpg';
+      const up = async (path, body, type) => fail((await sb.storage.from('covers').upload(path, body, { cacheControl: '31536000', contentType: type })).error);
+      await up(`${base}.${ext}`, prepared.main.blob, prepared.type);
+      await up(`${base}-nahled.jpg`, prepared.thumb.blob, 'image/jpeg');
+      return { path: `${base}.${ext}`, thumb_path: `${base}-nahled.jpg`, caption: '', width: prepared.main.width, height: prepared.main.height, size_bytes: prepared.main.blob.size };
     },
     async uploadAttachment(file) {
       const path = `${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.pdf`;

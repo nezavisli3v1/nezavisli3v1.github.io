@@ -104,7 +104,7 @@ export function createDemoApi() {
       const p = posts.find((x) => x.id === +id && ((x.status === 'published' && x.published_at <= now()) || isAuthor()));
       if (!p) return wait(null);
       const poll = polls.find((x) => x.post_id === p.id);
-      return wait({ ...p, author: pub(p.author_id), attachments: attachments.filter((a) => a.post_id === p.id).sort((a, b) => a.position - b.position), poll: poll && { id: poll.id, question: poll.question, options: poll.options } });
+      return wait({ ...p, images: (p.images || []).map((x) => ({ ...x })), author: pub(p.author_id), attachments: attachments.filter((a) => a.post_id === p.id).sort((a, b) => a.position - b.position), poll: poll && { id: poll.id, question: poll.question, options: poll.options } });
     },
     async pollResults(pollId) {
       const poll = polls.find((x) => x.id === pollId);
@@ -122,6 +122,7 @@ export function createDemoApi() {
       if (!p) { p = { id: ++seq, author_id: current, created_at: now(), closed_at: null, closing_summary: null }; posts.push(p); }
       Object.assign(p, { kind: d.kind, title: d.title.trim(), perex: d.perex.trim(), body_html: d.body_html, category: d.category,
         cover_path: d.cover_path || null, status: d.status, comments_enabled: d.comments_enabled, notify: d.notify, updated_at: now() });
+      if (d.images) { need(d.images.length <= 10, 'Do galerie jde dát nejvýš 10 fotek.'); p.images = d.images.map((a, i) => ({ ...a, id: a.id || ++seq, caption: (a.caption || '').trim(), position: i })); }
       if (d.publish_at !== undefined) p.published_at = d.publish_at;
       if (p.status === 'draft') p.published_at = null;
       if (p.status === 'published' && !p.published_at) p.published_at = now();
@@ -145,6 +146,11 @@ export function createDemoApi() {
     async uploadCover(file) {
       const url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
       const key = `demo-${++seq}`; covers[key] = url; return key;
+    },
+    async uploadGalleryImage(prepared) {
+      const key = `demo-${++seq}`, tkey = `demo-${++seq}`;
+      covers[key] = URL.createObjectURL(prepared.main.blob); covers[tkey] = URL.createObjectURL(prepared.thumb.blob);
+      return { path: key, thumb_path: tkey, caption: '', width: prepared.main.width, height: prepared.main.height, size_bytes: prepared.main.blob.size };
     },
     async uploadAttachment(file) {
       const key = `demo-${++seq}`; files[key] = URL.createObjectURL(file);

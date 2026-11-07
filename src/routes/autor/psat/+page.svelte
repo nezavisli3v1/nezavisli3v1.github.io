@@ -5,6 +5,8 @@
   import { session, isAuthor, isAdmin, toast } from '$lib/state.svelte.js';
   import { CATEGORIES, textLength, fileSize, MAX_ATTACHMENT, isScheduled, isLive, when, localInput } from '$lib/util.js';
   import Editor from '$lib/components/Editor.svelte';
+  import { prepareImage } from '$lib/images.js';
+  const MAX_IMAGES = 10;
 
   const editId = $derived(+page.url.searchParams.get('id') || null);
   let d = $state(null), loaded = $state(false), busy = $state(false), uploading = $state(false), uploadingPdf = $state(false), confirmDel = $state(false);
@@ -16,14 +18,14 @@
     loaded = true;
     if (!editId) {
       d = { kind: ['question', 'picture'].includes(page.url.searchParams.get('druh')) ? page.url.searchParams.get('druh') : 'article', title: '', perex: '', body_html: '',
-        category: CATEGORIES[0], cover_path: null, comments_enabled: true, status: 'draft', addPoll: false, attachments: [], notify: true,
+        category: CATEGORIES[0], cover_path: null, comments_enabled: true, status: 'draft', addPoll: false, attachments: [], images: [], notify: true,
         poll: { question: '', options: ['', ''] } };
       return;
     }
     api.getPost(editId).then((p) => {
       if (!p) { d = false; return; }
       hadPoll = !!p.poll;
-      d = { ...p, notify: p.notify ?? true, attachments: p.attachments || [], addPoll: !!p.poll, poll: p.poll ? { question: p.poll.question, options: p.poll.options.map((o) => o.label) } : { question: '', options: ['', ''] } };
+      d = { ...p, notify: p.notify ?? true, attachments: p.attachments || [], images: p.images || [], addPoll: !!p.poll, poll: p.poll ? { question: p.poll.question, options: p.poll.options.map((o) => o.label) } : { question: '', options: ['', ''] } };
     });
   });
 
@@ -72,6 +74,21 @@
       finally { uploadingPdf = false; }
     }
   }
+  let galleryBusy = $state('');
+  async function pickGallery(e) {
+    const list = [...e.target.files]; e.target.value = '';
+    const free = MAX_IMAGES - d.images.length;
+    if (list.length > free) toast(`Do galerie jde dát nejvýš ${MAX_IMAGES} fotek. Nahraju jen ${free > 0 ? 'prvních ' + free : 'nic'}.`);
+    const todo = list.slice(0, Math.max(0, free));
+    for (const [n, f] of todo.entries()) {
+      if (!f.type.startsWith('image/')) { toast(`„${f.name}“ není obrázek.`); continue; }
+      galleryBusy = `Nahrávám ${n + 1} / ${todo.length}…`;
+      try { d.images.push(await api.uploadGalleryImage(await prepareImage(f, 2400))); }
+      catch (err) { toast('Fotku se nepodařilo nahrát: ' + err.message); }
+    }
+    galleryBusy = '';
+  }
+  function moveImg(i, dir) { const a = d.images; [a[i], a[i + dir]] = [a[i + dir], a[i]]; }
   function moveAtt(i, dir) { const a = d.attachments; [a[i], a[i + dir]] = [a[i + dir], a[i]]; }
 
   // mode: 'draft' | 'now' | 'plan' | 'keep' (uložit změny bez změny data vydání)
@@ -170,7 +187,31 @@
     </div>
 
     <div class="step">
-      <span class="l"><i>{editId ? 3 : 4}</i>Přílohy (nepovinné)</span>
+      <span class="l"><i>{editId ? 3 : 4}</i>Fotogalerie (nepovinná)</span>
+      <p class="hint">Až {MAX_IMAGES} fotek, které se ukážou pod textem. Po klepnutí se otevřou přes celou obrazovku. Popisek je nepovinný.</p>
+      {#if d.images.length}
+        <ul class="gal">
+          {#each d.images as g, i (g.path)}
+            <li>
+              <img src={api.coverUrl(g.thumb_path || g.path)} alt="">
+              <input class="field" bind:value={g.caption} maxlength="200" placeholder="Popisek (nepovinný)" aria-label={`Popisek fotky ${i + 1}`}>
+              <span class="ord">
+                <button type="button" class="linkbtn" disabled={i === 0} onclick={() => moveImg(i, -1)} aria-label="Posunout dopředu">↑</button>
+                <button type="button" class="linkbtn" disabled={i === d.images.length - 1} onclick={() => moveImg(i, 1)} aria-label="Posunout dozadu">↓</button>
+                <button type="button" class="linkbtn rm" onclick={() => d.images.splice(i, 1)} aria-label={`Odebrat fotku ${i + 1}`}>✕</button>
+              </span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if d.images.length < MAX_IMAGES}
+        <label class="btn ghost addpdf">{galleryBusy || (d.images.length ? '+ Přidat další fotky' : '+ Přidat fotky')}<input type="file" accept="image/*" multiple onchange={pickGallery} hidden disabled={!!galleryBusy}></label>
+      {/if}
+      <p class="meta">{d.images.length} / {MAX_IMAGES} fotek</p>
+    </div>
+
+    <div class="step">
+      <span class="l"><i>{editId ? 4 : 5}</i>Přílohy (nepovinné)</span>
       <p class="hint">PDF do 10 MB, třeba zápis, usnesení nebo rozpočet. Název přílohy můžete přepsat, aby bylo jasné, co v ní je.</p>
       {#if d.attachments.length}
         <ul class="atts">
@@ -194,7 +235,7 @@
     {/if}
 
     <div class="step">
-      <span class="l"><i>{pic ? (editId ? 2 : 3) : editId ? 4 : 5}</i>Diskuse, anketa a upozornění</span>
+      <span class="l"><i>{pic ? (editId ? 2 : 3) : editId ? 5 : 6}</i>Diskuse, anketa a upozornění</span>
       <label class="check"><input type="checkbox" bind:checked={d.comments_enabled}><span>Povolit komentáře<small>Doporučujeme vždy. Moderovat můžete i potom.</small></span></label>
       {#if !d.notified_at}
         <label class="check"><input type="checkbox" bind:checked={d.notify}><span>Poslat e-mail odběratelům<small>Při zveřejnění (u naplánovaného v čas vydání) dostanou e-mail ti, kdo si odběr zapnuli.</small></span></label>
@@ -273,6 +314,10 @@
   .ord .rm { color: var(--bad); }
   .ord button:disabled { opacity: .3; }
   .addpdf { align-self: flex-start; }
+  .gal { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .gal li { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: center; }
+  .gal img { width: 64px; height: 48px; object-fit: cover; border-radius: 4px; background: var(--soft); }
+  .gal .field { min-width: 0; padding: 7px 10px; }
   .hint.warn { color: var(--warn); margin-top: 10px; }
   @media (max-width: 520px) { .atts li { grid-template-columns: auto 1fr auto; } .atts .meta { display: none; } }
   .plan { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-right: auto; }

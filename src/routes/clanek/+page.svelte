@@ -5,12 +5,15 @@
   import { date, clean, fileSize, isLive, isScheduled, when } from '$lib/util.js';
   import Poll from '$lib/components/Poll.svelte';
   import Comments from '$lib/components/Comments.svelte';
+  import Lightbox from '$lib/components/Lightbox.svelte';
 
   const id = $derived(+page.url.searchParams.get('id'));
   let post = $state(undefined), closing = $state(false), summary = $state('');
   const load = () => api.getPost(id).then((p) => { post = p; nav.postKind = p?.kind ?? null; });
   $effect(() => { session.profile; id; load(); });
   const cover = $derived(post && api.coverUrl(post.cover_path));
+  let lbIndex = $state(null);
+  const gallery = $derived((post?.images || []).map((g) => ({ src: api.coverUrl(g.path), thumb: api.coverUrl(g.thumb_path || g.path), caption: g.caption })));
   let views = $state(null);
   $effect(() => {
     views = null;
@@ -51,6 +54,17 @@
     {#if cover}<img src={cover} alt={post.kind === 'picture' ? post.title || post.perex || 'Obrázek' : ''}>{/if}
     {#if post.perex}<p class="perex" class:caption={post.kind === 'picture'}>{post.perex}</p>{/if}
     <div class="body">{@html clean(post.body_html)}</div>
+    {#if gallery.length}
+      <section class="gallery" aria-label="Fotogalerie">
+        {#each gallery as g, i}
+          <button class="thumb" onclick={() => (lbIndex = i)} aria-label={`Zobrazit fotku ${i + 1}${g.caption ? ': ' + g.caption : ''}`}>
+            <img src={g.thumb} alt={g.caption} loading="lazy">
+            {#if g.caption}<span>{g.caption}</span>{/if}
+          </button>
+        {/each}
+      </section>
+      <Lightbox items={gallery} bind:index={lbIndex} />
+    {/if}
     {#if post.attachments?.length}
       <section class="atts" aria-label="Přílohy">
         <h2>Přílohy</h2>
@@ -98,6 +112,11 @@
   .body :global(h3) { font-size: 19px; margin: 20px 0 8px; }
   .body :global(blockquote) { border-left: 3px solid var(--accent); margin: 12px 0; padding-left: 14px; color: var(--muted); }
   .tools { margin-top: 18px; }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 16px 0; }
+  .thumb { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 0; overflow: hidden; text-align: left; display: flex; flex-direction: column; cursor: zoom-in; }
+  .thumb:hover { border-color: var(--link); }
+  .thumb img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; margin: 0; border-radius: 0; background: var(--soft); }
+  .thumb span { padding: 7px 9px; font-size: 13.5px; font-weight: 600; }
   .views { margin-top: 6px; font-size: 12.5px; color: var(--link); font-weight: 600; }
   .atts { margin: 18px 0; display: flex; flex-direction: column; gap: 8px; }
   .atts h2 { font-size: 16px; }

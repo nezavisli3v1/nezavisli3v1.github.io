@@ -23,6 +23,9 @@ Tlačítko Zveřejnit je šedé, dokud něco chybí. Co chybí, je napsané vedl
 ## Připnutí nahoru
 Důležitý článek nebo otázku můžete nechat první v Aktualitách (nebo v Diskusi): otevřete příspěvek a klepněte na **📌 Připnout nahoru**. Zůstane nahoře se štítkem „Připnuto“, dokud ho stejným tlačítkem neodepnete. Připnutých může být víc, nejnověji připnutý je první.
 
+## Fotogalerie
+Pod text článku můžete dát až 10 fotek (krok „Fotogalerie“ v editoru). Vyberte jich víc najednou, i rovnou z telefonu; před nahráním se samy zmenší. Ke každé můžete napsat popisek a šipkami změnit pořadí. Čtenář fotky uvidí jako náhledy pod textem, po klepnutí se otevřou přes celou obrazovku a dá se mezi nimi listovat. Úvodní fotka nahoře zůstává zvlášť. Fotky lidí, hlavně dětí, zveřejňujte jen se souhlasem.
+
 ## Obrázek bez článku
 Kreslený vtip nebo fotku vložíte tlačítkem **Vložit obrázek** v Aktualitách (nebo v editoru volbou „Vložit obrázek“). Povinný je jen obrázek; nadpis a text pod obrázkem jsou nepovinné. Obrázek se ukáže celý, neořízne se. Pod ním můžou lidé komentovat, můžete přidat i anketu. Odběratelům článků přijde e-mail s obrázkem. Cizí vtip vkládejte jen se svolením autora.
 
