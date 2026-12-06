@@ -55,6 +55,7 @@
 <!-- mousedown nesmí vzít editoru kurzor, jinak by se psaní a Enter po klepnutí na tlačítko ztrácely -->
 <div class="tool" role="toolbar" aria-label="Formátování" tabindex="-1" onmousedown={(e) => e.preventDefault()}>
   <button type="button" class:on={is('bold')} onclick={() => run((c) => c.toggleBold())}><b>Tučně</b></button>
+  <button type="button" class:on={is('underline')} onclick={() => run((c) => c.toggleUnderline())}><u>Podtržení</u></button>
   <button type="button" class:on={is('heading', { level: 3 })} onclick={() => run((c) => c.toggleHeading({ level: 3 }))}>Mezititulek</button>
   <button type="button" class:on={is('bulletList')} onclick={() => run((c) => c.toggleBulletList())}>• Odrážky</button>
   <button type="button" class:on={is('blockquote')} onclick={() => run((c) => c.toggleBlockquote())}>Citace</button>
