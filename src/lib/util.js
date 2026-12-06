@@ -27,10 +27,12 @@ export function voterKey() {
 export function plural(n, one, few, many) { return `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`; }
 
 export function clean(html) {
+  // tabulky obalíme, aby se na úzkém displeji posouvaly do strany a nerozbily stránku
   return DOMPurify.sanitize(html || '', {
-    ALLOWED_TAGS: ['p', 'h3', 'strong', 'b', 'em', 'i', 'u', 'a', 'ul', 'ol', 'li', 'br', 'blockquote'],
-    ALLOWED_ATTR: ['href', 'target', 'rel']
-  });
+    ALLOWED_TAGS: ['p', 'h3', 'strong', 'b', 'em', 'i', 'u', 'a', 'ul', 'ol', 'li', 'br', 'blockquote',
+      'table', 'thead', 'tbody', 'tr', 'th', 'td', 'colgroup', 'col'],
+    ALLOWED_ATTR: ['href', 'target', 'rel', 'colspan', 'rowspan']
+  }).replace(/<table>/g, '<div class="tablewrap"><table>').replace(/<\/table>/g, '</table></div>');
 }
 
 if (typeof window !== 'undefined') {

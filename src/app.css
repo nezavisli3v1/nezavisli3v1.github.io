@@ -57,3 +57,11 @@ textarea.field { resize: vertical; }
 .check small { display: block; color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* tabulky v článcích i v editoru */
+.tablewrap, .prose .tableWrapper { overflow-x: auto; margin: 14px 0; }
+.body table, .prose table { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; }
+.body th, .body td, .prose th, .prose td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; min-width: 70px; }
+.body th, .prose th { background: var(--soft); font-weight: 600; }
+.body .tablewrap td p, .body .tablewrap th p, .prose td p, .prose th p { margin: 0; max-width: none; }
+.prose td, .prose th { position: relative; }
